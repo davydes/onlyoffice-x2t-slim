@@ -1,0 +1,27 @@
+diff --git a/scripts/core_common/modules/heif.py b/scripts/core_common/modules/heif.py
+index 28b5037..6585d60 100644
+--- a/scripts/core_common/modules/heif.py
++++ b/scripts/core_common/modules/heif.py
+@@ -113,6 +113,8 @@ def build_with_cmake(platform, cmake_args, build_type):
+   # env setup for custom sysroot
+   if config.option("sysroot") != "":
+     base.set_sysroot_env(platform)
++    host_lib = "/usr/lib/x86_64-linux-gnu"
++    os.environ["LD_LIBRARY_PATH"] = host_lib + ":" + os.environ.get("LD_LIBRARY_PATH", "")
+ 
+   # run cmake
+   base.cmd("cmake", cmake_args + cmake_args_ext)
+diff --git a/scripts/core_common/modules/v8_89.py b/scripts/core_common/modules/v8_89.py
+index db8390c..bbcfe2e 100644
+--- a/scripts/core_common/modules/v8_89.py
++++ b/scripts/core_common/modules/v8_89.py
+@@ -110,8 +110,7 @@ def make_args(args, platform, is_64=True, is_debug=False):
+     if "" != config.option("sysroot"):
+       args_copy.append("use_sysroot=true")
+       args_copy.append("is_clang=false")
+-      if is_ubuntu_24_or_higher():
+-        args_copy.append("use_gold=false")
++      args_copy.append("use_gold=false")
+       args_copy.append("sysroot=\\\"" + config.option("sysroot_linux_64") + "\\\"")
+       args_copy.append("target_sysroot=\\\"" + config.option("sysroot_linux_64") + "\\\"")
+     else:

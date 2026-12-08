@@ -1,0 +1,16 @@
+#!/bin/sh
+out=""
+url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -O) out="$2"; shift 2 ;;
+    -O*) out="${1#-O}"; shift ;;
+    -q|--quiet|-c|--no-check-certificate|--no-verbose) shift ;;
+    http://*|https://*) url="$1"; shift ;;
+    *) shift ;;
+  esac
+done
+if [ -n "$out" ]; then
+  exec curl -fsSL -o "$out" "$url"
+fi
+exec curl -fsSL -O "$url"
