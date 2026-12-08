@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-ARG DS_IMAGE=onlyoffice/documentserver:latest
+ARG DS_IMAGE=onlyoffice/documentserver@sha256:bff1a9fd46f2b79ada776fd0447c3fccf66cbf44c1996ec9316efa8ac4ee3fd5
 FROM ${DS_IMAGE} AS ds
 
 RUN mkdir -p /var/www/onlyoffice/documentserver/fonts /var/www/onlyoffice/Data/custom-fonts && \
@@ -46,8 +46,13 @@ COPY --from=ds /usr/share/fonts/ /usr/share/fonts/
 COPY --from=build /out/convert-server /usr/local/bin/convert-server
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
-RUN chmod -R u+w /var/www/onlyoffice/documentserver/server/FileConverter/bin \
+RUN chmod u+w \
+      /var/www/onlyoffice/documentserver/server/FileConverter/bin/AllFonts.js \
+      /var/www/onlyoffice/documentserver/server/FileConverter/bin/font_selection.bin \
+      /var/www/onlyoffice/documentserver/server/FileConverter/bin \
       /var/www/onlyoffice/documentserver/core-fonts && \
+    mkdir -p /var/www/onlyoffice/documentserver/core-fonts/custom && \
+    chmod u+w /var/www/onlyoffice/documentserver/core-fonts/custom && \
     chmod +x /usr/local/bin/docker-entrypoint.sh
 
 ENV LD_LIBRARY_PATH=/var/www/onlyoffice/documentserver/server/FileConverter/bin

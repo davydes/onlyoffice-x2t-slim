@@ -39,8 +39,9 @@ Built `x2t` from `ONLYOFFICE/core` master on Debian 12 without root.
 - `heif.py`: put the host `/usr/lib/x86_64-linux-gnu` first in `LD_LIBRARY_PATH`
   so the host `cmake` does not load the old sysroot `libstdc++`
 
-The script also creates `tools/bin/python` -> `/usr/bin/python3` and
-`tools/bin/7z` -> `7zz`.
+`scripts/build-rootless.sh` also downloads `7zz`, Qt 5.9.9 and the Ubuntu 16
+sysroot if they are missing, runs `configure.py`, and restores the two patched
+files on exit so the submodule stays clean.
 
 ### Runtime assets
 
@@ -54,8 +55,9 @@ API, no Docker needed), extracted into `vendor/ds-image/root`:
 - `web-apps/vendor/xregexp`
 - `/usr/share/fonts`
 
-`AllFonts.js` and `font_selection.bin` are generated with `allfontsgen`
-(the files in the extracted image are read-only, so `chmod -R u+w` is required).
+`scripts/fetch-ds-assets.sh` extracts the needed paths, verifies layer digests,
+removes stale layers and calls `scripts/generate-fonts.sh` to create
+`AllFonts.js` and `font_selection.bin`.
 
 ## Test results
 
@@ -70,7 +72,20 @@ the official `x2t` from `onlyoffice/documentserver:latest` (10.0.0.169):
 Only PDF metadata differs: `Creator/Producer` is `ONLYOFFICE/2.5.565.0`
 for this build and `ONLYOFFICE/10.0.0.169` for the official one.
 
-Run a local conversion:
+## HTTP API
+
+Both endpoints accept `multipart/form-data` and return `application/pdf`:
+
+- `POST /cool/convert-to/pdf` — file part `data` (Feign-compatible), with a
+  fallback to `file`;
+- `POST /convert` — file part `file`.
+
+```bash
+curl -F "data=@testdata/sample.docx" http://localhost:8080/cool/convert-to/pdf -o sample.pdf
+curl -F "file=@testdata/sample.docx" http://localhost:8080/convert -o sample.pdf
+```
+
+Run a local conversion without HTTP:
 
 ```bash
 scripts/run-convert.sh testdata/sample.docx testdata/sample.pdf
@@ -79,10 +94,11 @@ scripts/run-convert.sh testdata/sample.docx testdata/sample.pdf
 ## Custom fonts
 
 Mount a host directory with `.ttf` / `.otf` / `.ttc` files at
-`/data/custom-fonts`. On start the entrypoint copies them into
-`core-fonts/custom`, regenerates `AllFonts.js` and `font_selection.bin`, and
-then starts the server. If the directory is missing or empty, the baked font
-set is used and no regeneration happens.
+`/data/custom-fonts`. On every start the entrypoint clears
+`core-fonts/custom`, copies the mounted fonts (subdirectories and symlinks are
+followed), regenerates `AllFonts.js` and `font_selection.bin`, and then starts
+the server. If the directory is missing or empty, the baked font set is
+regenerated without custom fonts.
 
 ```yaml
 services:
@@ -164,8 +180,11 @@ cd build_tools/tools/linux
 python3 ./automate.py builder
 ```
 
-This project uses `scripts/build-rootless.sh` with prebuilt Qt 5.9.9 and the
-Ubuntu 16 sysroot downloaded from `ONLYOFFICE-data/build_tools_data`.
+This project uses `scripts/build-rootless.sh`. It downloads `7zz`, the prebuilt
+Qt 5.9.9 and the Ubuntu 16 sysroot from `ONLYOFFICE-data/build_tools_data`,
+runs `configure.py`, and applies `patches/build_tools.patch` for the duration of
+the build. `scripts/generate-fonts.sh` builds `AllFonts.js` and
+`font_selection.bin` for a fetched asset tree.
 
 ## License
 

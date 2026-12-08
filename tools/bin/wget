@@ -1,16 +1,69 @@
 #!/bin/sh
+set -eu
+
 out=""
-url=""
+prefix=""
+insecure=0
+cont=0
+urls="$(mktemp)"
+trap 'rm -f "$urls"' EXIT
+
 while [ $# -gt 0 ]; do
-  case "$1" in
+  arg="$1"
+  case "$arg" in
+    --)
+      shift
+      while [ $# -gt 0 ]; do printf '%s\n' "$1" >> "$urls"; shift; done
+      ;;
+    --output-document=*) out="${arg#*=}"; shift ;;
+    --output-document) out="$2"; shift 2 ;;
+    --no-check-certificate) insecure=1; shift ;;
+    --continue) cont=1; shift ;;
+    --quiet|--no-verbose|--timestamping) shift ;;
     -O) out="$2"; shift 2 ;;
-    -O*) out="${1#-O}"; shift ;;
-    -q|--quiet|-c|--no-check-certificate|--no-verbose) shift ;;
-    http://*|https://*) url="$1"; shift ;;
-    *) shift ;;
+    -O*) out="${arg#-O}"; shift ;;
+    -P) prefix="$2"; shift 2 ;;
+    -P*) prefix="${arg#-P}"; shift ;;
+    -[!-]*)
+      opts="${arg#-}"
+      while [ -n "$opts" ]; do
+        ch="${opts%"${opts#?}"}"
+        opts="${opts#?}"
+        case "$ch" in
+          O)
+            if [ -n "$opts" ]; then out="$opts"; opts=""; else out="$2"; shift; fi
+            ;;
+          P)
+            if [ -n "$opts" ]; then prefix="$opts"; opts=""; else prefix="$2"; shift; fi
+            ;;
+          q|n|v|N) ;;
+          c) cont=1 ;;
+          *) echo "wget shim: unsupported option -$ch" >&2; exit 2 ;;
+        esac
+      done
+      shift
+      ;;
+    -*) echo "wget shim: unsupported option $arg" >&2; exit 2 ;;
+    *) printf '%s\n' "$arg" >> "$urls"; shift ;;
   esac
 done
-if [ -n "$out" ]; then
-  exec curl -fsSL -o "$out" "$url"
-fi
-exec curl -fsSL -O "$url"
+
+[ -s "$urls" ] || { echo "wget shim: no URL" >&2; exit 2; }
+
+while IFS= read -r url; do
+  [ -n "$url" ] || continue
+  dest="$out"
+  if [ -z "$dest" ] && [ -n "$prefix" ]; then
+    dest="$prefix/$(basename "$url")"
+  fi
+  set -- -fsSL
+  if [ "$insecure" = 1 ]; then set -- "$@" -k; fi
+  if [ "$cont" = 1 ]; then set -- "$@" -C -; fi
+  if [ "$dest" = "-" ]; then
+    curl "$@" "$url"
+  elif [ -n "$dest" ]; then
+    curl "$@" -o "$dest" "$url"
+  else
+    curl "$@" -O "$url"
+  fi
+done < "$urls"

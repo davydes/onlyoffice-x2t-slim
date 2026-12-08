@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -10,17 +11,56 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
-	dsRoot   = "/var/www/onlyoffice/documentserver"
+	maxUploadBytes = 100 << 20
+	maxX2tOutput   = 64 << 10
+)
+
+var (
+	dsRoot   = getenv("DS_ROOT", "/var/www/onlyoffice/documentserver")
 	x2tBin   = dsRoot + "/server/FileConverter/bin"
 	x2tCmd   = x2tBin + "/x2t"
 	sdkjsDir = dsRoot + "/sdkjs"
 	fontDir  = dsRoot + "/core-fonts"
 	allFonts = x2tBin + "/AllFonts.js"
 )
+
+func getenv(key, fallback string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return fallback
+}
+
+type limitedBuffer struct {
+	mu    sync.Mutex
+	buf   bytes.Buffer
+	limit int
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	room := b.limit - b.buf.Len()
+	if room <= 0 {
+		return len(p), nil
+	}
+	if room > len(p) {
+		room = len(p)
+	}
+	b.buf.Write(p[:room])
+	return len(p), nil
+}
+
+func (b *limitedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
 
 func escape(s string) string {
 	var b strings.Builder
@@ -43,12 +83,7 @@ func taskXML(in, out string) string {
 		escape(filepath.Join(sdkjsDir, "slide", "themes")), escape(sdkjsDir))
 }
 
-func convert(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "POST only", http.StatusMethodNotAllowed)
-		return
-	}
-
+func convert(w http.ResponseWriter, r *http.Request, field string) {
 	dir, err := os.MkdirTemp("", "x2t-")
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -56,7 +91,11 @@ func convert(w http.ResponseWriter, r *http.Request) {
 	}
 	defer os.RemoveAll(dir)
 
-	file, header, err := r.FormFile("file")
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	file, header, err := r.FormFile(field)
+	if err != nil && field != "file" {
+		file, header, err = r.FormFile("file")
+	}
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -91,11 +130,16 @@ func convert(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
 
+	var output limitedBuffer
+	output.limit = maxX2tOutput
+
 	cmd := exec.CommandContext(ctx, x2tCmd, task)
 	cmd.Dir = x2tBin
 	cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+x2tBin)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		http.Error(w, fmt.Sprintf("x2t: %v: %s", err, output), http.StatusInternalServerError)
+	cmd.Stdout = &output
+	cmd.Stderr = &output
+	if err := cmd.Run(); err != nil {
+		http.Error(w, fmt.Sprintf("x2t: %v: %s", err, output.String()), http.StatusInternalServerError)
 		return
 	}
 
@@ -107,20 +151,45 @@ func convert(w http.ResponseWriter, r *http.Request) {
 	defer pdf.Close()
 
 	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Disposition", `attachment; filename="converted.pdf"`)
 	io.Copy(w, pdf)
+}
+
+func convertHandler(sem chan struct{}, field string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST only", http.StatusMethodNotAllowed)
+			return
+		}
+		select {
+		case sem <- struct{}{}:
+			defer func() { <-sem }()
+		case <-r.Context().Done():
+			http.Error(w, "request canceled", http.StatusServiceUnavailable)
+			return
+		}
+		convert(w, r, field)
+	}
 }
 
 func main() {
 	sem := make(chan struct{}, 2)
-	http.HandleFunc("/convert", func(w http.ResponseWriter, r *http.Request) {
-		sem <- struct{}{}
-		defer func() { <-sem }()
-		convert(w, r)
-	})
+
+	http.HandleFunc("/convert", convertHandler(sem, "file"))
+	http.HandleFunc("/cool/convert-to/pdf", convertHandler(sem, "data"))
+
 	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	if err := http.ListenAndServe(":8080", nil); err != nil {
+
+	srv := &http.Server{
+		Addr:              getenv("ADDR", ":8080"),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       5 * time.Minute,
+		WriteTimeout:      10 * time.Minute,
+		IdleTimeout:       60 * time.Second,
+	}
+	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		panic(err)
 	}
 }
