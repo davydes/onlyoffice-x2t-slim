@@ -174,8 +174,9 @@ not shipped.
 ## CI
 
 `.github/workflows/image.yml` builds `Dockerfile.runtime` on `linux/amd64` and
-pushes `ghcr.io/<owner>/<repo>` on pushes to `main` and `v*` tags. Pull requests
-only build. `x2t` is not compiled there; a hosted runner is too small for that.
+pushes `ghcr.io/<owner>/<repo>` on pushes to `main`, `master` and `v*` tags.
+Pull requests only build. `x2t` is not compiled there; a hosted runner is too
+small for that.
 
 ## Building `x2t` from source (optional)
 
