@@ -1,0 +1,6 @@
+[submodule "vendor/core"]
+	path = vendor/core
+	url = https://github.com/ONLYOFFICE/core.git
+[submodule "vendor/build_tools"]
+	path = vendor/build_tools
+	url = https://github.com/ONLYOFFICE/build_tools.git
