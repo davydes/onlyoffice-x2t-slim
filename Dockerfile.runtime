@@ -45,6 +45,7 @@ COPY --from=ds /var/www/onlyoffice/documentserver/web-apps/vendor/xregexp/ /var/
 COPY --from=ds /usr/share/fonts/ /usr/share/fonts/
 COPY --from=build /out/convert-server /usr/local/bin/convert-server
 COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/doc/onlyoffice-x2t-slim/
 
 RUN chmod u+w \
       /var/www/onlyoffice/documentserver/server/FileConverter/bin/AllFonts.js \

@@ -1,15 +1,15 @@
-This project builds and packages components of ONLYOFFICE Docs.
+onlyoffice-x2t-slim
+Copyright (C) 2026 the onlyoffice-x2t-slim authors
 
-Upstream sources:
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version. It is distributed WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE.
 
-- https://github.com/ONLYOFFICE/core (AGPL-3.0)
-- https://github.com/ONLYOFFICE/build_tools (AGPL-3.0)
-- https://github.com/ONLYOFFICE/sdkjs (AGPL-3.0)
-- https://github.com/ONLYOFFICE/core-fonts (AGPL-3.0)
+The runtime image bundles third-party software, including ONLYOFFICE core,
+sdkjs and core-fonts, under their own licenses. See THIRD_PARTY_NOTICES.md.
 
-ONLYOFFICE and ONLYOFFICE Docs are trademarks of Ascensio System SIA.
-No trademark rights are granted. This project is not affiliated with or
-endorsed by Ascensio System SIA.
-
-If you distribute this project or run it as a network service, the AGPL-3.0
-obligations apply to the combined work and to any modifications.
+ONLYOFFICE and ONLYOFFICE Docs are trademarks of Ascensio System SIA. This
+project is not affiliated with or endorsed by Ascensio System SIA, and no
+trademark rights are granted.
