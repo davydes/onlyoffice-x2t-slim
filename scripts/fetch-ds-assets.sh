@@ -5,8 +5,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$ROOT/vendor/ds-image"
 LAYERS="$OUT/layers"
 ROOTFS="$OUT/root"
-REPO="onlyoffice/documentserver"
-DIGEST="sha256:bff1a9fd46f2b79ada776fd0447c3fccf66cbf44c1996ec9316efa8ac4ee3fd5"
+DS_IMAGE="${DS_IMAGE:-$(sed -n 's/^ARG DS_IMAGE=//p' "$ROOT/Dockerfile.runtime" | head -1)}"
+REPO="${DS_IMAGE%@*}"
+DIGEST="${DS_IMAGE##*@}"
+if [ -z "$REPO" ] || [ "${DIGEST#sha256:}" = "$DIGEST" ]; then
+  echo "DS_IMAGE must look like <repo>@sha256:<digest>; check Dockerfile.runtime" >&2
+  exit 1
+fi
 
 mkdir -p "$LAYERS"
 rm -rf "$ROOTFS"

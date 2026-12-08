@@ -194,14 +194,27 @@ docker build -f Dockerfile.runtime -t onlyoffice-x2t .
 docker run --rm -p 8080:8080 onlyoffice-x2t
 ```
 
-The base image is pinned by digest:
+The base image is **ONLYOFFICE Document Server 10.0.0** (`x2t` 10.0.0.169),
+pinned by digest:
 
 ```dockerfile
+ARG DS_VERSION=10.0.0
 ARG DS_IMAGE=onlyoffice/documentserver@sha256:bff1a9fd...
 ```
 
-Override it with `--build-arg DS_IMAGE=...` to track another Document Server
-release; the asset fetch script uses the same digest.
+`scripts/fetch-ds-assets.sh` reads the same `ARG DS_IMAGE` from
+`Dockerfile.runtime`, so the digest is defined in one place. To track another
+release, resolve the amd64 manifest digest and update `ARG DS_VERSION` and
+`ARG DS_IMAGE`:
+
+```bash
+docker buildx imagetools inspect onlyoffice/documentserver:10.0.0 \
+  --format '{{json .Manifest.Manifests}}' \
+  | jq -r '.[] | select(.platform.os=="linux" and .platform.architecture=="amd64") | .digest'
+```
+
+The version is also recorded in the image labels
+(`org.opencontainers.image.version`, `com.onlyoffice.documentserver.version`).
 
 `.dockerignore` excludes `vendor/`, so the build context stays small and CI
 does not need submodules.

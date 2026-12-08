@@ -1,4 +1,5 @@
 # syntax=docker/dockerfile:1
+ARG DS_VERSION=10.0.0
 ARG DS_IMAGE=onlyoffice/documentserver@sha256:bff1a9fd46f2b79ada776fd0447c3fccf66cbf44c1996ec9316efa8ac4ee3fd5
 FROM ${DS_IMAGE} AS ds
 
@@ -29,6 +30,13 @@ COPY server/ .
 RUN CGO_ENABLED=0 go build -o /out/convert-server .
 
 FROM ubuntu:24.04
+ARG DS_VERSION
+
+LABEL org.opencontainers.image.title="onlyoffice-x2t-slim" \
+      org.opencontainers.image.description="ONLYOFFICE-based office document to PDF conversion service" \
+      org.opencontainers.image.version="${DS_VERSION}" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later" \
+      com.onlyoffice.documentserver.version="${DS_VERSION}"
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
