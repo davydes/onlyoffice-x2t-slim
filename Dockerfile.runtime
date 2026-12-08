@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1
+ARG DS_IMAGE=onlyoffice/documentserver:latest
+FROM ${DS_IMAGE} AS ds
+
+RUN mkdir -p /var/www/onlyoffice/documentserver/fonts /var/www/onlyoffice/Data/custom-fonts && \
+    HOME=/tmp LD_LIBRARY_PATH=/var/www/onlyoffice/documentserver/server/FileConverter/bin \
+    /var/www/onlyoffice/documentserver/server/tools/allfontsgen \
+      --input=/var/www/onlyoffice/documentserver/core-fonts \
+      --input=/var/www/onlyoffice/Data/custom-fonts \
+      --allfonts-web=/var/www/onlyoffice/documentserver/sdkjs/common/AllFonts.js \
+      --allfonts=/var/www/onlyoffice/documentserver/server/FileConverter/bin/AllFonts.js \
+      --images=/var/www/onlyoffice/documentserver/sdkjs/common/Images \
+      --selection=/var/www/onlyoffice/documentserver/server/FileConverter/bin/font_selection.bin \
+      --output-web=/var/www/onlyoffice/documentserver/fonts \
+      --use-system=true \
+      --use-system-user-fonts=false
+
+RUN mkdir -p /tmp/dicts && cd /var/www/onlyoffice/documentserver/dictionaries && \
+    find . -type f -name 'hyph_*.dic' -exec cp --parents {} /tmp/dicts/ \;
+
+RUN cp -a /var/www/onlyoffice/documentserver/sdkjs /tmp/sdkjs && \
+    rm -rf /tmp/sdkjs/pdf /tmp/sdkjs/visio /tmp/sdkjs/common/Images /tmp/sdkjs/common/spell && \
+    find /tmp/sdkjs -type f -name '*_ie.js' -delete && \
+    find /tmp/sdkjs -type f -name 'sdk-all.bin' -delete
+
+FROM golang:1.22-bookworm AS build
+WORKDIR /src
+COPY server/ .
+RUN CGO_ENABLED=0 go build -o /out/convert-server .
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates libstdc++6 libgcc-s1 \
+      libxml2 libssl3 libcurl4 libicu74 libfontconfig1 libfreetype6 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ds /var/www/onlyoffice/documentserver/server/FileConverter/bin/ /var/www/onlyoffice/documentserver/server/FileConverter/bin/
+COPY --from=ds /var/www/onlyoffice/documentserver/server/tools/allfontsgen /var/www/onlyoffice/documentserver/server/FileConverter/bin/allfontsgen
+COPY --from=ds /tmp/sdkjs/ /var/www/onlyoffice/documentserver/sdkjs/
+COPY --from=ds /var/www/onlyoffice/documentserver/core-fonts/ /var/www/onlyoffice/documentserver/core-fonts/
+COPY --from=ds /tmp/dicts/ /var/www/onlyoffice/documentserver/dictionaries/
+COPY --from=ds /var/www/onlyoffice/documentserver/web-apps/vendor/xregexp/ /var/www/onlyoffice/documentserver/web-apps/vendor/xregexp/
+COPY --from=ds /usr/share/fonts/ /usr/share/fonts/
+COPY --from=build /out/convert-server /usr/local/bin/convert-server
+COPY scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+
+RUN chmod -R u+w /var/www/onlyoffice/documentserver/server/FileConverter/bin \
+      /var/www/onlyoffice/documentserver/core-fonts && \
+    chmod +x /usr/local/bin/docker-entrypoint.sh
+
+ENV LD_LIBRARY_PATH=/var/www/onlyoffice/documentserver/server/FileConverter/bin
+
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -1,0 +1,10 @@
+services:
+  onlyoffice-x2t:
+    build:
+      context: .
+      dockerfile: Dockerfile.runtime
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./custom-fonts:/data/custom-fonts:ro
+    restart: unless-stopped
