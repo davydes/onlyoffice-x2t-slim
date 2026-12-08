@@ -1,0 +1,11 @@
+.git
+.venv
+build-*.log
+testdata
+tools
+vendor
+patches
+README.md
+NOTICE
+docker-compose.yml
+custom-fonts

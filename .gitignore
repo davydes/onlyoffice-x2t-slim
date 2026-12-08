@@ -1,0 +1,11 @@
+.venv/
+build-*.log
+testdata/*.pdf
+testdata/*.png
+custom-fonts/
+vendor/ds-image/root/
+vendor/ds-image/layers/
+vendor/ds-image/manifest.json
+vendor/ds-deb/
+tools/bin/*
+!tools/bin/wget

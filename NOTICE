@@ -1,0 +1,15 @@
+This project builds and packages components of ONLYOFFICE Docs.
+
+Upstream sources:
+
+- https://github.com/ONLYOFFICE/core (AGPL-3.0)
+- https://github.com/ONLYOFFICE/build_tools (AGPL-3.0)
+- https://github.com/ONLYOFFICE/sdkjs (AGPL-3.0)
+- https://github.com/ONLYOFFICE/core-fonts (AGPL-3.0)
+
+ONLYOFFICE and ONLYOFFICE Docs are trademarks of Ascensio System SIA.
+No trademark rights are granted. This project is not affiliated with or
+endorsed by Ascensio System SIA.
+
+If you distribute this project or run it as a network service, the AGPL-3.0
+obligations apply to the combined work and to any modifications.
