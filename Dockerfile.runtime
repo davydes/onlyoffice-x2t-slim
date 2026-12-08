@@ -31,6 +31,7 @@ RUN CGO_ENABLED=0 go build -o /out/convert-server .
 
 FROM ubuntu:24.04
 ARG DS_VERSION
+ENV DS_VERSION=${DS_VERSION}
 
 LABEL org.opencontainers.image.title="onlyoffice-x2t-slim" \
       org.opencontainers.image.description="ONLYOFFICE-based office document to PDF conversion service" \

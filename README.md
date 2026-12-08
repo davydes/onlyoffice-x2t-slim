@@ -88,9 +88,37 @@ services:
 | `CUSTOM_FONTS_DIR` | `/data/custom-fonts` | mounted fonts |
 | `CONVERT_SERVER` | `/usr/local/bin/convert-server` | binary started by the entrypoint |
 | `X2T_MEMORY_LIMIT` | `4GiB` (inside `x2t`) | address-space cap per conversion |
+| `VERSION` | `dev` | service version shown in the startup log |
+| `DS_VERSION` | set by the image | Document Server version, logged at startup |
 
 Keep the container limit above `2 × X2T_MEMORY_LIMIT + ~256 MiB` when lowering
 the `x2t` cap.
+
+## Logs
+
+The server writes structured text logs to stdout (`log/slog`, INFO and above):
+
+```text
+level=INFO msg=startup version=0.1.0 ds_version=10.0.0 go=go1.22.12 pid=7 addr=:8080 slots=2 max_upload_mb=100 render_timeout_s=300
+level=INFO msg=request id=2244f412e9d660d7 path=/cool/convert-to/pdf remote=172.17.0.1:41234 queued_ms=0
+level=INFO msg=upload id=2244f412e9d660d7 path=/cool/convert-to/pdf file=sample.docx ext=.docx bytes=998
+level=INFO msg=response id=2244f412e9d660d7 path=/cool/convert-to/pdf status=200 pdf_bytes=30612 render_ms=645 total_ms=646 x2t_rss_mb=127
+level=INFO msg=shutdown signal=terminated in_flight=0 uptime_s=2
+level=INFO msg=stopped uptime_s=2
+```
+
+Every request gets an `id`, returned in the `X-Request-ID` response header and
+attached to all of its log lines. A client-supplied `X-Request-ID` up to 64
+characters is reused, so traces can start upstream.
+
+`startup` prints the service and Document Server versions, Go version, pid,
+listen address, `DS_ROOT`, `x2t` path, concurrency slots, upload limit, render
+timeout, `X2T_MEMORY_LIMIT` and the custom fonts directory (the last two show
+`unset` when not supplied). Each request logs the queue wait, uploaded name/size
+and extension, then the status, PDF size, render time, total time including the
+queue and the peak RSS of the `x2t` child process. Failures return and log the
+first 2 KiB of `x2t` stderr. `shutdown` lets in-flight conversions finish for up
+to 30 seconds before the process exits.
 
 ## How it works
 
