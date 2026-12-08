@@ -12,8 +12,15 @@ Goal: a minimal ONLYOFFICE-based service that converts office documents to PDF.
 - `vendor/ds-image/root` — runtime assets fetched from the official image (ignored).
 - `testdata/sample.docx` — test input.
 
-The submodules are pinned to the upstream commits used for this build.
+The submodules are pinned to the upstream commits used for this build and keep
+the full upstream history (`git log` inside `vendor/core`, for example).
 `AllFonts.js` and `font_selection.bin` are generated at build/start time.
+
+```bash
+git clone --recurse-submodules <repo-url>
+# or, in an existing clone:
+git submodule update --init --recursive
+```
 
 ## Status (2026-12-08)
 
