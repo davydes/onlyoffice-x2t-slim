@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-DS=/var/www/onlyoffice/documentserver
+DS="${DS_ROOT:-/var/www/onlyoffice/documentserver}"
 BIN="$DS/server/FileConverter/bin"
 CUSTOM="${CUSTOM_FONTS_DIR:-/data/custom-fonts}"
 
@@ -25,4 +25,4 @@ if has_fonts; then
     --use-system-user-fonts=false
 fi
 
-exec /usr/local/bin/convert-server
+exec "${CONVERT_SERVER:-/usr/local/bin/convert-server}"
